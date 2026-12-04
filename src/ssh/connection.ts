@@ -1,6 +1,6 @@
 import { Client, type ClientChannel, type ConnectConfig, type ExecOptions } from 'ssh2';
 import type { ConnectionInfo, Profile, ResolvedCredentials, ExecOpts, CommandResult, SessionOpts } from '../types.js';
-import { FROZEN_ALGORITHMS } from './algorithms.js';
+import { FROZEN_ALGORITHMS, isHybridKex } from './algorithms.js';
 import { verifyHostKey, fingerprintPublicKey, type HostKeyMode } from './host-key.js';
 import type { Session, CloseOutcome } from './session.js';
 import { SessionManager } from './session-manager.js';
@@ -60,6 +60,8 @@ export class SSHConnection {
   private connectAttempt: symbol | null = null;
   private connected = false;
   private connectedAt: Date | null = null;
+  /** KEX ssh2 negotiated on the last handshake (initial or rekey); surfaced so operators can see whether sessions are post-quantum hybrid. */
+  private negotiatedKex: string | null = null;
   private lastActivity = new Date();
   private knownHostsStore: Map<string, string>;
   private hostKeyMode: HostKeyMode;
@@ -165,6 +167,12 @@ export class SSHConnection {
         });
       }, 20000);
 
+      // Fires before 'ready' and again on every rekey. The guard keeps a superseded
+      // attempt from overwriting the current connection's value.
+      client.on('handshake', (negotiated) => {
+        if (isCurrent()) this.negotiatedKex = negotiated.kex;
+      });
+
       client.on('ready', () => {
         settle(() => {
           this.connected = true;
@@ -190,6 +198,7 @@ export class SSHConnection {
         this.sessions.markAllDisconnected();
         this.client = null;
         this.connectedAt = null;
+        this.negotiatedKex = null;
         // Without clearing the timer here, a handshake that fails via a clean
         // TCP close left a 20s bomb armed: it would later end a *newer* client
         // mid-handshake and null its `connecting`, leaving that attempt hung.
@@ -461,6 +470,7 @@ export class SSHConnection {
     this.connecting = null;
     this.connected = false;
     this.connectedAt = null;
+    this.negotiatedKex = null;
   }
 
   toInfo(): ConnectionInfo {
@@ -474,6 +484,8 @@ export class SSHConnection {
       activeChannels: this.activeChannels,
       connectedAt: this.connectedAt || undefined,
       lastActivity: this.lastActivity,
+      kex: this.negotiatedKex ?? undefined,
+      pqKex: this.negotiatedKex ? isHybridKex(this.negotiatedKex) : undefined,
     };
   }
 }

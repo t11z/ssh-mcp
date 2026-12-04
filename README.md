@@ -690,7 +690,7 @@ level number.
 
 - **Non-root** user in all examples
 - **TOFU** host key verification (accept on first connect, verify after — within one process; see [SECURITY.md](./SECURITY.md#host-key-trust-does-not-survive-a-restart))
-- **RFC 9142** algorithm allow-list (no SHA-1, no CBC, no ssh-rsa)
+- **RFC 9142** algorithm allow-list (no SHA-1, no CBC, no ssh-rsa), with hybrid post-quantum key exchange (`mlkem768x25519-sha256`) preferred. It is **not active yet**: the `ssh2` library does not implement it, so sessions use `curve25519-sha256`. It switches on automatically once `ssh2` does — see [SECURITY.md](./SECURITY.md#post-quantum-key-exchange)
 - **exec()-only** (no persistent su shells — fixes PTY leak)
 - **Sudo via stdin** (not argv — fixes process list leak)
 - **Sanitizer** strips CR/LF/NUL from all metadata

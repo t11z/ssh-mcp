@@ -97,6 +97,10 @@ export interface ConnectionInfo {
   activeChannels: number;
   connectedAt?: Date;
   lastActivity?: Date;
+  /** Key exchange negotiated on the current connection's last handshake; absent while disconnected. */
+  kex?: string;
+  /** Whether `kex` is a hybrid post-quantum key exchange; absent while disconnected. */
+  pqKex?: boolean;
 }
 
 // ─── Session Types ──────────────────────────────────────────────────────────
