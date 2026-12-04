@@ -43,7 +43,7 @@ SSH MCP Server gives LLM agents the ability to execute shell commands on remote 
 | Sudo password in process list (CWE-522) | Sudo password piped via SSH channel stdin, not command-line `printf` |
 | Command injection via metadata | Sanitizer strips CR/LF/NUL from all metadata; `description` feature removed |
 | MITM attacks | TOFU host key verification by default, **for the life of one process** — see "Host key trust does not survive a restart" below. `trustedHostKey` on the profile is the only control here that outlives a restart |
-| Weak SSH algorithms | Frozen algorithm allow-list per RFC 9142 (no SHA-1, no CBC, no ssh-rsa) |
+| Weak SSH algorithms | Frozen algorithm allow-list per RFC 9142 (no SHA-1, no CBC, no ssh-rsa). Hybrid post-quantum key exchange is preferred but **not active yet** — see "Post-quantum key exchange" below |
 | PTY session leaks (MaxSessions) | Interactive sessions are bounded, not absent: `sessionMaxPerConnection` (default 5), `sessionIdleTimeoutMs` (10 min), `sessionBackgroundMaxMs` (1 h), and a reaper that sweeps expired sessions every 60s. One-shot commands use `exec()` and hold no channel. No persistent `su` shells |
 | Unbounded agent actions | Per-profile RBAC, rate limits, denylist, approval modes |
 | Bearer token guessing | `--authFailureLimit` — a per-client budget spent only on failed auth, on by default |
@@ -206,6 +206,29 @@ Treat the ability to open an interactive session as the privilege it is:
   covers the second call as well as the first.
 - A `readOnly` profile is unaffected: it holds `read-only` only, so it cannot set the alias
   in the first place.
+
+### Post-quantum key exchange
+
+A recorded SSH session can be decrypted later by whoever breaks its key exchange, so the key
+exchange is what has to resist a future quantum computer, well before one exists. OpenSSH 10
+negotiates the hybrid `mlkem768x25519-sha256` (ML-KEM-768 combined with X25519) by default for
+that reason.
+
+**ssh-mcp does not negotiate a hybrid key exchange today.** It connects through the `ssh2`
+library, and `ssh2` 1.17.0 implements neither `mlkem768x25519-sha256` nor
+`sntrup761x25519-sha512`. Every session currently uses a classical exchange —
+`curve25519-sha256` against any modern server.
+
+The KEX preference in `src/ssh/algorithms.ts` already lists both hybrids first, ahead of the
+classical algorithms, and filters that list against the names the installed `ssh2` reports
+it implements. Today the filter removes the hybrids. **Once an `ssh2` release implements one,
+it is offered first and negotiated with every server that supports it, with no code or
+configuration change** — upgrading the dependency is enough. The classical algorithms stay
+as the fallback for servers without a hybrid.
+
+To see what a connection actually negotiated, read the `ssh://connections` resource (or
+`GET /status` over HTTP): each connected profile carries `kex`, the negotiated algorithm, and
+`pqKex`, which is `true` only for a hybrid post-quantum exchange.
 
 ## Safe Deployment Guidelines
 

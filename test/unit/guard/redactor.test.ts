@@ -14,6 +14,7 @@ describe('redactText', () => {
   });
 
   it('masks PEM private key blocks', () => {
+    // pqc-check: ignore PQC-HYG-001 -- synthetic key material for the redactor test
     const pem = `-----BEGIN PRIVATE KEY-----
 MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDFakeKey123
 -----END PRIVATE KEY-----`;

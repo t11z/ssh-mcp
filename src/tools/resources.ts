@@ -34,6 +34,8 @@ export function registerResources(
           approvalPolicy: p.approvalPolicy,
           status: conn?.status || 'disconnected',
           sessions: conn?.sessionCount || 0,
+          kex: conn?.kex,
+          pqKex: conn?.pqKex,
         };
       });
       return jsonResource('ssh://connections', { profiles });
