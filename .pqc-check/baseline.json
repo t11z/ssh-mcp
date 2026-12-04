@@ -1,4 +1,12 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "deadline": "2027-06-30",
+      "fingerprint": "865ecd696bf336b8d80bc03a6866e45a",
+      "path": "src/ssh/algorithms.ts",
+      "rule": "PQC-KEX-010",
+      "snippet": "'curve25519-sha256',"
+    }
+  ],
   "version": 1
 }
